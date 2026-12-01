@@ -5,7 +5,7 @@ import com.studentmanagement.dto.StudentResponse;
 import com.studentmanagement.exception.StudentNotFoundException;
 import com.studentmanagement.model.Student;
 import com.studentmanagement.repository.StudentRepository;
-import org.slf4j.ILoggerFactory;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,7 +27,7 @@ public class StudentService {
 
         logger.info("Fetching all students");
 
-        return studentRepository.getStudents()
+        return studentRepository.findAll()
                 .stream()
                 .map(student -> new StudentResponse(
                         student.getId(),
@@ -37,43 +37,45 @@ public class StudentService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public StudentResponse getStudentById(Long id){
-        Student student = studentRepository.getStudentById(id);
 
-        if(student == null){
-            throw new StudentNotFoundException("Student with id " + id + " not found");
-        }
+        Student student = studentRepository.findById(id).orElseThrow(()->
+                new StudentNotFoundException("Student with "+ id + "Not Found" ));
 
         return new StudentResponse(student.getId(), student.getName(), student.getEmail());
     }
 
-    public Student addStudent(StudentRequest request) {
+    @Transactional
+    public StudentResponse addStudent(StudentRequest request) {
 
         Student student = new Student();
 
         student.setName(request.getName());
         student.setEmail(request.getEmail());
 
-        return studentRepository.addStudent(student);
+        Student savedStudent = studentRepository.save(student);
+
+        return new StudentResponse(
+                savedStudent.getId(),
+                savedStudent.getName(),
+                savedStudent.getEmail()
+        );
     }
 
+    @Transactional
     public StudentResponse updateStudent(
             Long id,
             StudentRequest request) {
 
-        Student student = studentRepository.getStudentById(id);
-
-        if (student == null) {
-            throw new StudentNotFoundException(
-                    "Student with id " + id + " not found"
-            );
-        }
+        Student student = studentRepository.findById(id).orElseThrow(()->
+                new StudentNotFoundException("Student with id: " + id + " Not Found"));
 
         student.setName(request.getName());
         student.setEmail(request.getEmail());
 
         Student updatedStudent =
-                studentRepository.updateStudent(id, student);
+                studentRepository.save(student);
 
         return new StudentResponse(
                 updatedStudent.getId(),
@@ -82,8 +84,13 @@ public class StudentService {
         );
     }
 
+    @Transactional
     public void deleteStudent(Long id){
         logger.info("Deleting Student with id {} ", id);
-        studentRepository.deleteStudent(id);
+
+        Student student = studentRepository.findById(id).orElseThrow(()->
+                new StudentNotFoundException("Student With id: " + id + " Not Found"));
+
+        studentRepository.delete(student);
     }
 }
